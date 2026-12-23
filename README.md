@@ -546,6 +546,7 @@ pip install -r requirements-mcp.txt
 | `MT5_BRIDGE_URL` | `http://127.0.0.1:8080` | Base URL of the running `server.py` bridge |
 | `MT5_API_KEY` | *(unset)* | Sent as `X-API-Key` on every request; set it to match the bridge's `API_KEY` |
 | `MT5_MCP_ENABLE_TRADING` | *(off)* | Set to `1` or `true` to register the trading tools. **Left off by default so a fresh install cannot move money.** |
+| `ASSETFEED_API_KEY` | *(unset)* | Optional. Registers the read-only `mood_check` tool (see below) |
 
 ### Tools
 
@@ -563,6 +564,24 @@ pip install -r requirements-mcp.txt
 
 Responses are the bridge's JSON passed straight through; connection/HTTP failures
 come back as short, readable messages instead of raw tracebacks.
+
+### Optional: mood check for gold and silver
+
+With `ASSETFEED_API_KEY` set, the server also registers `mood_check`. Ask for it
+before a split order, for example "check the mood on XAUUSD first". It takes a
+gold or silver symbol (broker suffixes such as `XAUUSD.m` are fine) and returns,
+for up to the last 7 days, the Sentiment Index (0 = very bearish, 100 = very
+bullish) and the number of posts mentioning the metal, each with its date and
+weekday.
+
+The data comes from the [AssetFeed API](https://assetfeed.com/market-data/api?utm_source=github&utm_medium=pr&utm_campaign=integrations&utm_content=mt5-trade-split-manager),
+which needs its own key. The data arrives late, so the last date can be the day
+before yesterday. A `null` value is a day with too few posts to tell, not a zero.
+This is a reading of public posts, not a price or a trading signal: it does not
+change how orders are split, and it cannot block one.
+
+Pass `ASSETFEED_API_KEY` to the MCP server the same way as the other variables in
+the setup steps below.
 
 ### Setup — Claude Code
 

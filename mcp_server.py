@@ -13,11 +13,13 @@ Design notes:
 - Read-only tools are always registered. The trading tools (place/close/cancel/
   shutdown) are registered only when MT5_MCP_ENABLE_TRADING is '1' or 'true',
   so a default install cannot move money.
+- mood_check is read-only and registered only when ASSETFEED_API_KEY is set.
 
 Env:
 - MT5_BRIDGE_URL         base URL of the REST bridge (default http://127.0.0.1:8080)
 - MT5_API_KEY            optional; sent as X-API-Key on every request
 - MT5_MCP_ENABLE_TRADING '1'/'true' registers the trading tools (default off)
+- ASSETFEED_API_KEY      optional; registers mood_check for gold and silver
 """
 
 import os
@@ -26,9 +28,12 @@ from typing import List, Optional
 import httpx
 from mcp.server.fastmcp import FastMCP
 
+import assetfeed_mood
+
 BRIDGE_URL = os.environ.get("MT5_BRIDGE_URL", "http://127.0.0.1:8080").rstrip("/")
 API_KEY = os.environ.get("MT5_API_KEY", "")
 TRADING_ENABLED = os.environ.get("MT5_MCP_ENABLE_TRADING", "").lower() in ("1", "true")
+ASSETFEED_API_KEY = os.environ.get("ASSETFEED_API_KEY", "")
 
 # The bridge abandons a command after ~10s (REQUEST_TIMEOUT); give it headroom.
 TIMEOUT = 15.0
@@ -120,6 +125,25 @@ def bridge_health():
     command times out.
     """
     return _request("GET", "/health")
+
+
+# --- Mood check (registered only when ASSETFEED_API_KEY is set) --------------
+
+if ASSETFEED_API_KEY:
+
+    @mcp.tool()
+    def mood_check(symbol: str):
+        """Recent public mood for gold or silver, to look at before placing a
+        split order (e.g. symbol "XAUUSD" or "XAGUSD"; other symbols are not
+        covered).
+
+        Returns up to 7 days of the AssetFeed Sentiment Index (0 = very bearish,
+        100 = very bullish) and of daily mention counts, each with its date and
+        weekday. The data arrives late, so report the dates. A null value means
+        too few posts to tell, not zero. It is not a price or a trading signal.
+        Read-only; places nothing and blocks nothing.
+        """
+        return assetfeed_mood.mood(symbol, ASSETFEED_API_KEY)
 
 
 # --- Trading tools (registered only when MT5_MCP_ENABLE_TRADING is on) -------
